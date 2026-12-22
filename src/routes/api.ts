@@ -2,7 +2,7 @@ import { Elysia, t } from "elysia";
 import type { Env } from "../lib/env";
 import { createRestAPIClient } from "masto";
 
-const campaignRegex = /その場で当たるチャンス|本投稿をリポスト/;
+const campaignRegex = /その場で当たるチャンス|本投稿をリポスト|引用RP|キャンペーンルール/;
 
 export const apiRoute = new Elysia({ aot: false }).guard(
   {
