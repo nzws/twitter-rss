@@ -4,6 +4,25 @@ import { createRestAPIClient } from "masto";
 
 const campaignRegex = /その場で当たるチャンス|本投稿をリポスト|引用RP|キャンペーンルール/;
 
+const MAX_STATUS_LENGTH = 500;
+
+// 絵文字などのサロゲートペアを壊さないよう、コードポイント単位で数える
+const truncate = (text: string, max: number): string => {
+  const chars = Array.from(text);
+  if (chars.length <= max) {
+    return text;
+  }
+
+  return (
+    chars
+      .slice(0, Math.max(max - 1, 0))
+      .join("")
+      // 途中で切れた URL はリンクとして壊れるうえ、Mastodon 側で 23 文字として数えられるため落とす
+      .replace(/https?:\/\/\S*$/, "")
+      .trimEnd() + "…"
+  );
+};
+
 export const apiRoute = new Elysia({ aot: false }).guard(
   {
     beforeHandle({ store, set, query }) {
@@ -50,8 +69,10 @@ export const apiRoute = new Elysia({ aot: false }).guard(
           return { success: false, reason: "Campaign post was skipped" };
         }
 
+        const suffix = `\n\n${body.LinkToTweet}`;
+
         await masto.v1.statuses.create({
-          status: `${text}\n\n${body.LinkToTweet}`,
+          status: `${truncate(text, MAX_STATUS_LENGTH - Array.from(suffix).length)}${suffix}`,
           visibility: "unlisted",
         });
 
