@@ -23,6 +23,30 @@ const truncate = (text: string, max: number): string => {
   );
 };
 
+const TWITTER_HOSTS = new Set([
+  "x.com",
+  "www.x.com",
+  "mobile.x.com",
+  "twitter.com",
+  "www.twitter.com",
+  "mobile.twitter.com",
+]);
+
+// x.com のリンクは Mastodon 側で embed が出ないため、fxtwitter.com に差し替える
+const toFxTwitterUrl = (link: string): string => {
+  try {
+    const url = new URL(link);
+    if (!TWITTER_HOSTS.has(url.hostname)) {
+      return link;
+    }
+
+    url.hostname = "fxtwitter.com";
+    return url.toString();
+  } catch {
+    return link;
+  }
+};
+
 export const apiRoute = new Elysia({ aot: false }).guard(
   {
     beforeHandle({ store, set, query }) {
@@ -69,7 +93,7 @@ export const apiRoute = new Elysia({ aot: false }).guard(
           return { success: false, reason: "Campaign post was skipped" };
         }
 
-        const suffix = `\n\n${body.LinkToTweet}`;
+        const suffix = `\n\n${toFxTwitterUrl(body.LinkToTweet)}`;
 
         await masto.v1.statuses.create({
           status: `${truncate(text, MAX_STATUS_LENGTH - Array.from(suffix).length)}${suffix}`,
