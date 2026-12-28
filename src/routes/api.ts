@@ -1,6 +1,6 @@
 import { Elysia, t } from "elysia";
 import type { Env } from "../lib/env";
-import { createRestAPIClient } from "masto";
+import { createRestAPIClient, MastoHttpError } from "masto";
 
 const campaignRegex = /その場で当たるチャンス|本投稿をリポスト|引用RP|キャンペーンルール/;
 
@@ -95,10 +95,28 @@ export const apiRoute = new Elysia({ aot: false }).guard(
 
         const suffix = `\n\n${toFxTwitterUrl(body.LinkToTweet)}`;
 
-        await masto.v1.statuses.create({
-          status: `${truncate(text, MAX_STATUS_LENGTH - Array.from(suffix).length)}${suffix}`,
-          visibility: "unlisted",
-        });
+        const status = `${truncate(text, MAX_STATUS_LENGTH - Array.from(suffix).length)}${suffix}`;
+
+        try {
+          await masto.v1.statuses.create({
+            status,
+            visibility: "unlisted",
+          });
+        } catch (error) {
+          // 500 の原因を追えるよう、Mastodon からの応答と投稿しようとした本文を残す
+          if (error instanceof MastoHttpError) {
+            console.error("Mastodon API error", {
+              statusCode: error.statusCode,
+              message: error.message,
+              description: error.description,
+              details: error.details,
+              status,
+            });
+          } else {
+            console.error("Failed to post status", error, status);
+          }
+          throw error;
+        }
 
         return { success: true };
       },
